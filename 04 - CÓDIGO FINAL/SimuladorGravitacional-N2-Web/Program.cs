@@ -10,7 +10,7 @@ var sessoes = new ConcurrentDictionary<Guid, SessaoSimulacao>();
 /* Depois de quanto tempo sem uso uma simulação é encerrada. */
 var tempoMaximoOcioso = TimeSpan.FromMinutes(15);
 
-/* Este projeto implementa uma simulação de um universo com corpos celestes, permitindo a criação, manipulação e exportação de estados do universo. 
+/* Este projeto implementa uma simulação de um universo com corpos celestes, permitindo a criação, manipulação e gravação de estados do universo no MySQL. 
  * A aplicação é construída utilizando ASP.NET Core e fornece uma API RESTful para interação com o universo simulado. */
 var builder = WebApplication.CreateBuilder(args);
 
@@ -234,8 +234,8 @@ app.MapGet("/api/universes", () =>
         .ToList();
 });
 
-/*  Rota para salvar o estado atual do universo no MySQL. O estado atual vira o passo 0 de uma nova simulação
- *  (equivale ao antigo universo_N.txt: guarda posições e velocidades atuais, e os contadores recomeçam ao abrir). */
+/*  Rota para salvar o estado atual do universo no MySQL. O estado atual vira o passo 0 de uma nova simulação onde ele
+ *  guarda posições e velocidades atuais, e os contadores recomeçam ao abrir. */
 app.MapPost("/api/universes/save", (Snapshot state) =>
 {
     /* Converte o estado do universo recebido na requisição para um objeto Universo (a conversão também valida os dados). */
@@ -388,7 +388,7 @@ record Snapshot(
     public Universo ToUniverse()
     {
         /* Valida os parâmetros do Snapshot antes de criar o Universo. */
-        if (QuantidadeIteracoes < 1 || QuantidadeIteracoes > int.MaxValue)
+        if (QuantidadeIteracoes < 1)
             throw new ArgumentException("Quantidade de iterações inválida.");
 
         /* Valida o tempo entre iterações, garantindo que seja finito e esteja dentro do 

@@ -177,7 +177,7 @@ function pause() {
 function applyState(next, title = 'Universo personalizado') {
     pause();
     stopSession(); /* O universo anterior deixa de existir: fecha a simulação (e a gravação) no servidor. */
-    replay = null; /* Qualquer novo estado (gerar, abrir, importar) encerra o modo replay. */
+    replay = null; /* Qualquer novo estado (gerar, abrir) encerra o modo replay. */
     state = next; /* O estado atual é substituído pelo novo estado fornecido. */
     initialState = clone(next); /* O estado inicial é atualizado para o novo estado, permitindo reinicializações. */
     selected = 0; /* O corpo selecionado é redefinido para o primeiro corpo da lista. */
@@ -734,7 +734,7 @@ for (const id of ['iterations', 'timestep']) $(id).addEventListener('change', ()
 
 /* Observadores de clique nos botões da interface, que chamam as funções correspondentes para gerar uma nova 
 simulação, reproduzir a simulação, avançar um passo, redefinir a simulação, ajustar o zoom, abrir o diálogo de 
-adição/edição de corpos, salvar, exportar, importar e abrir a biblioteca de universos salvos. */
+adição/edição de corpos, salvar e abrir a biblioteca de universos salvos. */
 $('generate-button').addEventListener('click', () => generate());
 $('new-button').addEventListener('click', () => generate());
 $('retry-button').addEventListener('click', () => generate(false));
