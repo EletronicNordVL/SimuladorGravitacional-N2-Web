@@ -234,7 +234,7 @@ app.MapGet("/api/universes", () =>
         .ToList();
 });
 
-/*  Rota para salvar o estado atual do universo no MySQL. O estado atual vira o passo 0 de uma nova simulação onde ele
+/*  Rota para salvar o estado atual do universo no MySQL. O estado atual vira o passo 0 de uma nova simulação onde
  *  guarda posições e velocidades atuais, e os contadores recomeçam ao abrir. */
 app.MapPost("/api/universes/save", (Snapshot state) =>
 {
@@ -302,6 +302,15 @@ app.MapDelete("/api/universes/{id:int}", (int id) =>
     return gravador.ExcluirSimulacao(id)
         ? Results.NoContent()
         : Results.NotFound(new { error = "Simulação não encontrada." });
+});
+
+/*  Rota para excluir TODAS as simulações gravadas no banco de dados (botão "Excluir todas" da biblioteca).
+ *  Reaproveita o ExcluirTodasSimulacoes já existente no GravadorUniversoBD. */
+app.MapDelete("/api/universes", () =>
+{
+    using var gravador = new GravadorUniversoBD();
+    int linhas = gravador.ExcluirTodasSimulacoes();
+    return Results.Ok(new { excluidas = linhas });
 });
 
 /*  Rota que retorna os dados gerais de uma simulação gravada para o replay como o nome, o último passo gravado e o estado

@@ -118,12 +118,25 @@ function updateMode() {
         : 'Cálculos em uma única thread, como no N1. Ligue para dividir entre os núcleos do processador (N2).';
 }
 
-/* Encerra a simulação do servidor (ele só responde depois de gravar todos os passos). */
-function stopSession() {
+/* Encerra a sessão e aguarda o servidor finalizar todas as gravações pendentes. */
+async function stopSessionAndWait() {
     const id = session;
     session = null;
+
     if (!id) return;
-    api(`/api/simulation/${id}/stop`).then(result => { if (result?.aviso) toast(result.aviso, true); }).catch(() => { /* a sessão expira sozinha */ });
+
+    const result = await api(`/api/simulation/${id}/stop`);
+
+    if (result?.aviso) {
+        toast(result.aviso, true);
+    }
+}
+
+/* Encerra a sessão sem bloquear as operações que não precisam aguardar a gravação. */
+function stopSession() {
+    stopSessionAndWait().catch(() => {
+        /* A sessão será encerrada automaticamente pelo servidor se necessário. */
+    });
 }
 
 /* Cria a simulação no servidor a partir do estado atual. Se "Gravar iterações no banco" estiver ligado (e for a
@@ -286,6 +299,9 @@ async function advance(steps = 1) {
 /* Abre o replay de uma simulação gravada: carrega o estado inicial (passo 0) e deixa os passos seguintes para serem
  * buscados em blocos no banco enquanto o replay é reproduzido. */
 async function openReplay(file) {
+
+    /* Finaliza a gravação anterior antes de consultar o histórico do replay. */
+    await stopSessionAndWait();
     const meta = await api(`/api/replay/${file.id}`, undefined, 'GET');
     if (meta.maxPasso < 1) throw new Error('Esta simulação tem só o estado inicial gravado. Rode uma simulação com "Gravar iterações no banco" ligado.');
     meta.state.quantidadeIteracoes = meta.maxPasso;
@@ -658,6 +674,7 @@ async function loadLibrary() {
     try {
         const files = await api('/api/universes', undefined, 'GET');
         $('saved-list').replaceChildren();
+        $('delete-all-button').disabled = !files.length;
         if (!files.length) { const p = document.createElement('p'); p.className = 'empty-state'; p.textContent = 'Ainda não há universos salvos. Salve seu primeiro experimento para encontrá-lo aqui.'; $('saved-list').append(p); }
 /* Itera sobre cada arquivo salvo, criando elementos de interface para exibir o nome, data de modificação 
 e botões para abrir, excluir ou iniciar o replay da simulação. */
@@ -748,6 +765,18 @@ $('add-body').addEventListener('click', () => openBody());
 $('edit-body').addEventListener('click', () => openBody(selected));
 $('save-button').addEventListener('click', save);
 $('library-button').addEventListener('click', async () => { if (busy || transition) return; pause(); await loadLibrary(); $('library-dialog').showModal(); });
+
+/* Observador de clique no botão "Excluir todas", que pede confirmação, exclui todas as simulações gravadas
+ * no banco de dados e atualiza a lista exibida na biblioteca. */
+$('delete-all-button').addEventListener('click', async () => {
+    if (!await confirmAction('Excluir todas as simulações?', 'Todas as simulações gravadas no banco de dados serão excluídas. Esta ação não pode ser desfeita.')) return;
+    try {
+        const resultado = await api('/api/universes', undefined, 'DELETE');
+        toast(`${resultado.excluidas} simulação(ões) excluída(s).`);
+    } catch (error) { toast(error.message, true); }
+    await loadLibrary();
+});
+
 $('help-button').addEventListener('click', () => { pause(); $('help-dialog').showModal(); });
 
 /* Observadores de eventos para fechar diálogos quando o usuário clica fora do 
