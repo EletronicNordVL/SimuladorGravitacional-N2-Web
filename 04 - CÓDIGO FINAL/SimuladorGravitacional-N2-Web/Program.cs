@@ -104,7 +104,7 @@ app.MapPost("/api/universes/create", (CreateRequest request) =>
 app.MapPost("/api/simulation/start", (StartRequest request) =>
 {
     ArgumentNullException.ThrowIfNull(request.State);
-
+    
     var universe = request.State.ToUniverse();
     universe.UsarParalelismo = request.Paralelo;
     universe.CalcularForcas();
