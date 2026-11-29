@@ -236,7 +236,9 @@ public class Universo
         a.PosY = a.PosY * pesoA + b.PosY * pesoB;
         a.VelX = a.VelX * pesoA + b.VelX * pesoB;
         a.VelY = a.VelY * pesoA + b.VelY * pesoB;
-        a.Densidade = a.Densidade * pesoA + b.Densidade * pesoB;
+
+        /* Os volumes se somam como a densidade = massa total / volume total. */
+        a.Densidade = massa / (a.Massa / a.Densidade + b.Massa / b.Densidade);
         a.Massa = massa;
     }
 
