@@ -143,6 +143,7 @@ public class Universo
         }
     }
 
+    /* Método de atualização de posições do tempo e passos */
     public void AtualizarPosicoes(double passo)
     {
         if (!double.IsFinite(passo) || passo <= 0)
@@ -170,61 +171,82 @@ public class Universo
     public void TratarColisoes()
     {
         FusoesUltimaIteracao = 0;
+
         int quantidade = Corpos.Count;
         if (quantidade < 2) return;
 
         var raios = new double[quantidade];
+
         for (int i = 0; i < quantidade; i++)
             raios[i] = RaioColisao(Corpos[i]);
 
-        /* Na versão N2 a busca pelos pares em contato roda em paralelo.
-         * Na versão N1 ela é feita dentro do próprio laço das fusões, abaixo. */
+        /* Identifica os pares que já estavam em contato
+         * antes de qualquer fusão nesta iteração. */
         var candidatos = new List<int>?[quantidade];
+
+        Action<int> buscarColisoes = i =>
+        {
+            var pares = new List<int>();
+
+            for (int j = i + 1; j < quantidade; j++)
+            {
+                if (Sobrepostos(Corpos[i], Corpos[j],
+                    raios[i] + raios[j]))
+                {
+                    pares.Add(j);
+                }
+            }
+
+            if (pares.Count > 0)
+                candidatos[i] = pares;
+        };
+
+        /* Mantém a busca paralela na versão N2
+         * e sequencial na versão N1. */
         if (UsarParalelismo)
         {
-            Parallel.For(0, quantidade, i =>
-            {
-                for (int j = i + 1; j < quantidade; j++)
-                {
-                    if (Sobrepostos(Corpos[i], Corpos[j], raios[i] + raios[j]))
-                        (candidatos[i] ??= new List<int>()).Add(j);
-                }
-            });
+            Parallel.For(0, quantidade, buscarColisoes);
+        }
+        else
+        {
+            for (int i = 0; i < quantidade; i++)
+                buscarColisoes(i);
         }
 
-        // As fusoes ocorrem em ordem e revalidam o contato.
+        /* Processa somente os contatos identificados
+         * antes do início das fusões. */
         var absorvidos = new HashSet<Corpo>();
+
         for (int i = 0; i < quantidade; i++)
         {
             Corpo a = Corpos[i];
-            if (absorvidos.Contains(a)) continue;
 
-            /* N2: se a busca paralela não achou nenhum contato, não há o que fundir.
-             * Se achou, começa do primeiro contato encontrado. A partir dele os corpos
-             * seguintes são conferidos de novo, porque depois de uma fusão o corpo "a"
-             * fica maior e pode alcançar outros. Assim N1 e N2 dão o mesmo resultado. */
-            int inicio = i + 1;
-            if (UsarParalelismo)
-            {
-                if (candidatos[i] is not { } pares) continue;
-                inicio = pares[0];
-            }
+            if (absorvidos.Contains(a))
+                continue;
 
-            for (int j = inicio; j < quantidade; j++)
+            if (candidatos[i] is not { } pares)
+                continue;
+
+            foreach (int j in pares)
             {
                 Corpo b = Corpos[j];
-                if (absorvidos.Contains(b) || !Sobrepostos(a, b, raios[i] + raios[j])) continue;
+
+                if (absorvidos.Contains(b))
+                    continue;
 
                 Fundir(a, b);
-                raios[i] = RaioColisao(a);
+
                 absorvidos.Add(b);
                 FusoesUltimaIteracao++;
             }
         }
+
+        /* Remove os corpos absorvidos após processar os contatos. */
         Corpos.RemoveAll(absorvidos.Contains);
     }
 
-    /* Parte do código focado em fusão */ 
+
+    /* Parte do código focado em fusão */
     private static void Fundir(Corpo a, Corpo b)
     {
         double massa = a.Massa + b.Massa;
@@ -348,6 +370,7 @@ public class Universo
         Console.WriteLine();
     }
 
+    /* Método para gerar corpos aleatórios na simulação */
     public void GerarCorposAleatorios(int quantidade)
     {
         Random random = Random.Shared;
@@ -359,21 +382,16 @@ public class Universo
 
         for (int i = 0; i < quantidade; i++)
         {
-            bool gigante = i < quantidadeGigantes;
-            double expoente = gigante
-                ? 2.0 + random.NextDouble() * 1.2
-                : 0.4 + random.NextDouble() * 1.6;
+            double expoente = 0.4 + random.NextDouble() * 2.8;
             double massa = Math.Pow(10, expoente) * MassaPorUnidade;
             double densidade = densidades[random.Next(densidades.Length)] * (0.7 + random.NextDouble() * 0.6);
             double velocidade = random.NextDouble() * 80 * escalaVelocidade;
             double angulo = random.NextDouble() * Math.Tau;
             double posX = (random.NextDouble() - 0.5) * larguraUtil * MetrosPorUnidade;
             double posY = (random.NextDouble() - 0.5) * alturaUtil * MetrosPorUnidade;
-            string prefixo = gigante ? "Gigante" : "Corpo";
-
-            AdicionarCorpo(new Corpo($"{prefixo}-{i + 1:D3}", massa,
-                Math.Clamp(densidade, 500, 15000), posX, posY,
-                Math.Cos(angulo) * velocidade, Math.Sin(angulo) * velocidade));
+            AdicionarCorpo(new Corpo($"Corpo-{i + 1:D3}", massa,
+                    Math.Clamp(densidade, 500, 15000), posX, posY,
+                    Math.Cos(angulo) * velocidade, Math.Sin(angulo) * velocidade));
         }
     }
 }
