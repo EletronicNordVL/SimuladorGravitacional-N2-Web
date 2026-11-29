@@ -208,12 +208,26 @@ private const int LinhasPorBloco = 500;
         /* Abre uma conexão com o banco de dados e executa a exclusão de todas as simulações. 
          * Após a exclusão, o estado da simulação atual é limpo. */
         using (MySqlConnection conexao = ConexaoBD.ObterConexao())
-        using (MySqlCommand cmd = new MySqlCommand(sql, conexao))
         {
+            int linhas;
+
+            /* Exclui todas as simulações e seus registros relacionados. */
+            using (MySqlCommand cmd = new MySqlCommand(sql, conexao))
+            {
+                linhas = cmd.ExecuteNonQuery();
+            }
+
+            /* Reinicia o contador de IDs da tabela Simulacao. */
+            using (MySqlCommand cmdReset = new MySqlCommand(
+                "ALTER TABLE Simulacao AUTO_INCREMENT = 1;", conexao))
+            {
+                cmdReset.ExecuteNonQuery();
+            }
+
             /* Executa a exclusão de todas as simulações no banco de dados e retorna o número de linhas afetadas. 
              * Após a exclusão, o estado da simulação atual é limpo. */
-            int linhas = cmd.ExecuteNonQuery();
-            LimparEstadoDaSimulacaoAtual(); 
+            LimparEstadoDaSimulacaoAtual();
+
             return linhas;
         }
     }
