@@ -52,6 +52,9 @@ public class Universo
         Corpos.Add(corpo);
     }
 
+ /* Calcula as forças gravitacionais entre os corpos do universo,
+ * utilizando processamento paralelo quando habilitado para distribuir
+ * os cálculos entre múltiplas threads e acumular os resultados de cada corpo. */
     public void CalcularForcas()
     {
         /* Sem paralelismo, usa a versão de uma thread só (N1). */
@@ -158,9 +161,15 @@ public class Universo
         }
     }
 
+ /* Aqui serve para calcular o raio de colisão do corpo com base em sua massa e densidade,
+ * convertendo o resultado para a escala utilizada pelo simulador e
+ * estabelecendo um raio mínimo para evitar valores excessivamente pequenos. */
     private static double RaioColisao(Corpo corpo) =>
         MetrosPorUnidade * Math.Max(2, 2.8 * Math.Cbrt(corpo.Massa / MassaPorUnidade * 3000 / corpo.Densidade));
 
+ /* Ele verifica se dois corpos estão sobrepostos comparando a distância
+ * entre seus centros com a soma de seus raios de colisão, utilizando
+ * a distância ao quadrado para evitar o cálculo de raiz quadrada. */
     private static bool Sobrepostos(Corpo a, Corpo b, double somaRaios)
     {
         double dx = b.PosX - a.PosX;
@@ -168,6 +177,9 @@ public class Universo
         return dx * dx + dy * dy < somaRaios * somaRaios;
     }
 
+ /* Ele Identifica e trata as colisões entre os corpos do universo,
+ * realizando as fusões necessárias e contabilizando a quantidade
+ * de fusões ocorridas na última iteração. */
     public void TratarColisoes()
     {
         FusoesUltimaIteracao = 0;
@@ -245,7 +257,6 @@ public class Universo
         Corpos.RemoveAll(absorvidos.Contains);
     }
 
-
     /* Parte do código focado em fusão */
     private static void Fundir(Corpo a, Corpo b)
     {
@@ -264,6 +275,9 @@ public class Universo
         a.Massa = massa;
     }
 
+ /* Executa uma iteração completa da simulação, atualizando as posições,
+ * tratando as colisões e recalculando as forças gravitacionais.
+ * Os cronômetros opcionais permitem medir o tempo gasto em cada etapa. */
     public void AvancarIteracao(
         double tempoEntreIteracoes,
         Stopwatch? tempoForcas = null,
