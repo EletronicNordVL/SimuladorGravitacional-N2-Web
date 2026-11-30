@@ -25,8 +25,6 @@ CREATE TABLE Corpo (
 /* 4) Tabela de EstadoCorpo que registra o histórico dos corpos ao longo das iterações. */
 CREATE TABLE EstadoCorpo (
   id_registro BIGINT PRIMARY KEY AUTO_INCREMENT,
-  corpo_id INT NOT NULL, 
-  num_passo INT NOT NULL,
   tempo_decorrido DOUBLE NOT NULL,
   nome VARCHAR(255) NOT NULL,
   massa DOUBLE NOT NULL,
@@ -38,7 +36,9 @@ CREATE TABLE EstadoCorpo (
   forca_x DOUBLE NOT NULL, 
   forca_y DOUBLE NOT NULL,
   aceleracao_x DOUBLE NOT NULL,
-  aceleracao_y DOUBLE NOT NULL
+  aceleracao_y DOUBLE NOT NULL,
+  num_passo INT NOT NULL,
+  corpo_id INT NOT NULL
 );
 
 /* 5) Definição das Chaves Estrangeiras (FKs) */
@@ -65,10 +65,10 @@ CREATE INDEX idx_simulacao_data_criacao ON Simulacao(data_criacao);
 /* 7) Ver a simulação criada */
 SELECT * FROM Simulacao;
 
-/* 7.1) Ver a última iteração da Simulação */
+/* 7.1) Ver uma simulação específica pelo ID */
 SELECT *
 FROM Simulacao
-where id_simulacao = '56';
+where id_simulacao = 79;
 
 /* 7.2) Ver os corpos da simulação */
 SELECT * FROM Corpo;
