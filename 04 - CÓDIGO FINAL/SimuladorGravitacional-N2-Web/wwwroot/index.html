@@ -74,6 +74,15 @@
                     <span class="keyboard-hint"><kbd>espaço</kbd> para pausar</span>
                 </div>
 
+                <!-- Indicador independente do tempo cronológico de execução da simulação. -->
+                <div class="metric panel">
+                    <span class="metric-label">TEMPO REAL DE EXECUÇÃO <span>◴</span></span>
+                    <div>
+                        <strong id="metric-real-time">00:00:00</strong>
+                        <span>hh:mm:ss</span>
+                    </div>
+                </div>
+
                 <!-- Painel de métricas, incluindo contagem de corpos, tempo simulado e massa total. -->
                 <div class="metrics">
                     <div class="metric panel"><span class="metric-label">CORPOS NO UNIVERSO <span>◌</span></span><div><strong id="metric-count">—</strong><span>corpos</span></div></div>
@@ -108,12 +117,16 @@
     <!-- Diálogos modais para adicionar/editar corpos, visualizar universos salvos, obter ajuda e confirmar ações. -->
     <dialog id="body-dialog"><form id="body-form"><div class="dialog-heading"><div><span class="eyebrow">CONSTRUA SEU UNIVERSO</span><h2 id="body-dialog-title">Adicionar corpo</h2></div><button type="button" class="icon-button close-dialog" aria-label="Fechar">×</button></div><p class="dialog-note">Use unidades do Sistema Internacional. Valores como 5.97e24 são aceitos.</p><label class="field-label" for="body-name">Nome</label><input id="body-name" maxlength="60" required value="Novo corpo"><div class="form-grid"><div><label class="field-label" for="body-mass">Massa (kg)</label><input id="body-mass" type="text" inputmode="decimal" value="5.97e24" required></div><div><label class="field-label" for="body-density">Densidade (kg/m³)</label><input id="body-density" type="text" inputmode="decimal" value="5514" required></div><div><label class="field-label" for="body-x">Posição X (m)</label><input id="body-x" type="text" inputmode="decimal" value="3e9" required></div><div><label class="field-label" for="body-y">Posição Y (m)</label><input id="body-y" type="text" inputmode="decimal" value="0" required></div><div><label class="field-label" for="body-vx">Velocidade X (m/s)</label><input id="body-vx" type="text" inputmode="decimal" value="0" required></div><div><label class="field-label" for="body-vy">Velocidade Y (m/s)</label><input id="body-vy" type="text" inputmode="decimal" value="100" required></div></div><p id="body-form-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="button" class="button button-danger" id="remove-body" hidden>Remover corpo</button><button type="button" class="button button-outline close-dialog">Cancelar</button><button type="submit" class="button button-accent">Aplicar corpo</button></div></form></dialog>
     <dialog id="library-dialog"><div class="dialog-heading"><div><span class="eyebrow">CONTINUE SUA EXPLORAÇÃO</span><h2>Universos salvos</h2></div><button class="button button-outline" id="delete-all-button">Excluir todas</button><button class="icon-button close-dialog" aria-label="Fechar">×</button></div><p class="dialog-note">Simulações gravadas no banco de dados MySQL. Ao abrir, o universo volta ao estado inicial (passo 0) e o contador de iterações recomeça. Use ▶ Replay para rever, iteração por iteração, uma simulação gravada.</p><div id="saved-list"></div></dialog>
-    <dialog id="help-dialog"><div class="dialog-heading"><div><span class="eyebrow">UM GUIA PARA EXPLORAR</span><h2>Seu laboratório de gravidade</h2></div><button class="icon-button close-dialog" aria-label="Fechar">×</button></div><div class="help-content"><p><b>1. Escolha um universo.</b> Escolha a quantidade de corpos. “Gerar corpos aleatórios” usa as mesmas faixas de massa, densidade, posição e velocidade do programa original.</p><p><b>2. Dê movimento.</b> Inicie, pause ou avance uma iteração. O passo de tempo define quantos segundos físicos cada cálculo avança; a velocidade define quantos passos são feitos por atualização.</p><p><b>3. Explore os corpos.</b> Clique em um corpo ou na lista para ver suas propriedades. Você pode editar massa, densidade, posição e velocidade, ou adicionar novos corpos.</p>
-    <p><b>4. Guarde sua descoberta.</b> Salve suas simulações no banco de dados MySQL. Você pode abrir universos salvos, reproduzir suas iterações com o Replay ou deletar simulações que não deseja mais manter.</p>
-        <div class="help-physics">
-        <b>A física por trás da tela</b>
-        <p>A simulação usa diretamente as classes C# do projeto: força gravitacional de Newton, atualização da velocidade e depois da posição a cada iteração (Euler semi-implícito) e fusão dos corpos que se tocam, conservando massa e quantidade de movimento. Os cálculos de força e a busca de colisões são divididos entre os núcleos do processador (computação paralela). É uma aproximação numérica: passos grandes, especialmente em encontros próximos, reduzem a precisão. Reduza o passo de tempo nesses casos.</p>
-        <p>Os rastros mostram o histórico real de posições. O zoom altera apenas a visualização. ↺ restaura o estado inicial mais recente, incluindo suas edições.</p></div><p class="field-note">Atalhos: espaço para iniciar ou pausar; + e − para zoom; F para enquadrar.</p>
+    <dialog id="help-dialog">
+        <div class="dialog-heading"><div><span class="eyebrow">UM GUIA PARA EXPLORAR</span><h2>Seu laboratório de gravidade</h2></div><button class="icon-button close-dialog" aria-label="Fechar">×</button></div>
+        <div class="help-content">
+            <p><b>1. Escolha um universo.</b> Escolha a quantidade de corpos. “Gerar corpos aleatórios” usa as mesmas faixas de massa, densidade, posição e velocidade do programa original.</p><p><b>2. Dê movimento.</b> Inicie, pause ou avance uma iteração. O passo de tempo define quantos segundos físicos cada cálculo avança; a velocidade define quantos passos são feitos por atualização.</p><p><b>3. Explore os corpos.</b> Clique em um corpo ou na lista para ver suas propriedades. Você pode editar massa, densidade, posição e velocidade, ou adicionar novos corpos.</p>
+            <p><b>4. Guarde sua descoberta.</b> Salve suas simulações no banco de dados MySQL. Você pode abrir universos salvos, reproduzir suas iterações com o Replay ou deletar simulações que não deseja mais manter.</p>
+            <div class="help-physics">
+                <b>A física por trás da tela</b>
+                <p>A simulação usa diretamente as classes C# do projeto: força gravitacional de Newton, atualização da velocidade e depois da posição a cada iteração (Euler semi-implícito) e fusão dos corpos que se tocam, conservando massa e quantidade de movimento. Os cálculos de força e a busca de colisões são divididos entre os núcleos do processador (computação paralela). É uma aproximação numérica: passos grandes, especialmente em encontros próximos, reduzem a precisão. Reduza o passo de tempo nesses casos.</p>
+                <p>Os rastros mostram o histórico real de posições. O zoom altera apenas a visualização. ↺ restaura o estado inicial mais recente, incluindo suas edições.</p>
+            </div><p class="field-note">Atalhos: espaço para iniciar ou pausar; + e − para zoom; F para enquadrar.</p>
         </div>
     </dialog>
     <dialog id="confirm-dialog"><div class="dialog-heading"><h2 id="confirm-title">Confirmar ação</h2></div><p id="confirm-message" class="dialog-note"></p><div class="dialog-actions"><button class="button button-outline" id="confirm-cancel">Cancelar</button><button class="button button-accent" id="confirm-ok">Confirmar</button></div></dialog>

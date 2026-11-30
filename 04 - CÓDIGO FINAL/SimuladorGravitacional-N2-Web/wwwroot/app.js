@@ -14,6 +14,55 @@ let width = 1, height = 1, zoom = 1, center = { x: 0, y: 0 }, extent = 7e9;
 let trails = [], editing = null, timer = null, toastTimer = null, dragging = null;
 let moved = false, lastListUpdate = 0;
 
+/* Variáveis para controlar o tempo real de execução da simulação. */
+let realTimeElapsed = 0, realTimeStartedAt = null, realTimeTicker = null;
+
+/* Atualiza o indicador de tempo real, considerando somente os períodos de execução. */
+function updateRealTime() {
+    const elapsed = realTimeElapsed +
+        (realTimeStartedAt === null ? 0 : performance.now() - realTimeStartedAt);
+
+    const totalSeconds = Math.floor(elapsed / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    $('metric-real-time').textContent =
+        `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+/* Inicia a contagem do tempo real, evitando iniciar dois cronômetros simultaneamente. */
+function startRealTime() {
+    if (realTimeStartedAt !== null) return;
+
+    realTimeStartedAt = performance.now();
+    updateRealTime();
+    realTimeTicker = setInterval(updateRealTime, 250);
+}
+
+/* Interrompe a contagem e preserva o tempo acumulado para uma futura retomada. */
+function pauseRealTime() {
+    if (realTimeStartedAt !== null) {
+        realTimeElapsed += performance.now() - realTimeStartedAt;
+        realTimeStartedAt = null;
+    }
+
+    clearInterval(realTimeTicker);
+    realTimeTicker = null;
+    updateRealTime();
+}
+
+/* Zera o tempo real acumulado e interrompe qualquer atualização anterior. */
+function resetRealTime() {
+    realTimeElapsed = 0;
+    realTimeStartedAt = null;
+
+    clearInterval(realTimeTicker);
+    realTimeTicker = null;
+
+    updateRealTime();
+}
+
 /* Dados do replay em andamento (null quando a tela está em simulação normal) como o id da simulação gravada, o
  * último passo gravado, passo atual e os quadros já baixados do banco que ainda não foram exibidos. */
 let replay = null;
@@ -197,12 +246,14 @@ function updateStatus() {
 function pause() {
     running = false;
     clearTimeout(timer);
+    pauseRealTime(); /* Congela o tempo real acumulado durante a execução. */
     updateStatus();
 }
 
 /* Função para aplicar um novo estado à simulação, redefinir as condições iniciais e atualizar a interface. */
 function applyState(next, title = 'Universo personalizado') {
     pause();
+    resetRealTime(); /* Zera o tempo real ao substituir o universo atual por outro estado. */
     stopSession(); /* O universo anterior deixa de existir: fecha a simulação (e a gravação) no servidor. */
     replay = null; /* Qualquer novo estado (gerar, abrir) encerra o modo replay. */
     state = next; /* O estado atual é substituído pelo novo estado fornecido. */
@@ -273,6 +324,11 @@ function readSettings() {
 /* Função para avançar a simulação em um número específico de passos, atualizando o estado e a interface. */
 async function advance(steps = 1) {
     if (busy || transition || !state || state.iteration >= state.quantidadeIteracoes) return;
+
+    /* O avanço manual também contabiliza o tempo gasto, sem interferir na execução contínua. */
+    const manualAdvance = !running;
+    if (manualAdvance) startRealTime();
+
     busy = true;
     setControls();
     try {
@@ -307,7 +363,14 @@ async function advance(steps = 1) {
         updateUI(houveFusao || performance.now() - lastListUpdate > 400);
         if (state.iteration >= state.quantidadeIteracoes) pause();
     } catch (error) { pause(); toast(error.message, true); }
-    finally { busy = false; setControls(); }
+    finally {
+        busy = false;
+
+        /* Ao terminar um avanço manual, congela o cronômetro até a próxima operação. */
+        if (manualAdvance) pauseRealTime();
+
+        setControls();
+    }
 }
 
 /* Abre o replay de uma simulação gravada: carrega o estado inicial (passo 0) e deixa os passos seguintes para serem
@@ -420,6 +483,7 @@ async function play() {
     catch (error) { toast(error.message, true); return; }
     finally { busy = false; setControls(); }
     running = true;
+    startRealTime(); /* Inicia ou retoma a contagem do tempo real de execução. */
     updateStatus();
     loop();
 }
@@ -428,6 +492,7 @@ async function play() {
 function reset() {
     if (busy || transition || !initialState) return; /* Se não houver estado inicial, não há como reiniciar. */
     pause();
+    resetRealTime(); /* Reiniciar a simulação também reinicia o cronômetro. */
     stopSession(); /* Recomeçar cria outra simulação no servidor (e outra gravação no banco). */
     if (replay) { replay.pos = 0; replay.buffer.clear(); } /* O replay volta ao passo 0 imediatamente. */
     state = clone(initialState);
@@ -638,6 +703,7 @@ com base na quantidade de corpos e exibe o diálogo para edição ou adição do
 /* Função para confirmar a edição ou adição de um corpo, validando os campos e atualizando o estado da simulação com as novas informações do corpo. */
 function commitEdit() {
     state.iteration = 0; state.elapsed = 0; /* Reinicia a simulação, pois as condições iniciais mudaram. */
+    resetRealTime(); /* Zera o cronômetro porque as condições iniciais foram alteradas. */
     state.idSimulacao = 0; /* Corpos editados: a gravação em andamento não vale mais; a próxima simulação cria outra. */
     stopSession();
     initialState = clone(state); /* Atualiza o estado inicial para refletir as alterações feitas nos corpos. */
