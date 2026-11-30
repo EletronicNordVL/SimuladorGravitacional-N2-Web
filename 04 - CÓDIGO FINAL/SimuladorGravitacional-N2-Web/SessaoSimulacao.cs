@@ -43,7 +43,7 @@ public sealed class SessaoSimulacao
     }
 
     /* Cria o registro da simulação no MySQL e grava o passo 0.
-     * Se não conseguir, a simulação roda sem gravar e a mensagem é devolvida para a página. */
+ * Se não conseguir, a simulação roda sem gravar e a mensagem é devolvida para a página. */
     public string? ComecarGravacao(string nome)
     {
         var gravador = new GravadorUniversoBD();
@@ -61,6 +61,40 @@ public sealed class SessaoSimulacao
             gravador.Dispose();
             IdSimulacao = 0;
             return "Não foi possível gravar no banco de dados. A simulação vai continuar sem gravação.";
+        }
+    }
+
+    /* Retoma a gravação de uma simulação existente no MySQL.
+     * Confere se o último passo gravado corresponde à iteração atual antes de reconstruir o gravador.
+     * Isso evita apagar registros válidos ou continuar uma gravação com o estado desatualizado. */
+    public string? RetomarGravacao(int idSimulacao)
+    {
+        var gravador = new GravadorUniversoBD();
+
+        try
+        {
+            int ultimoPasso = gravador.ObterUltimoPasso(idSimulacao);
+
+            if (ultimoPasso != Iteracao)
+            {
+                throw new InvalidOperationException(
+                    "A iteração atual não corresponde ao último passo gravado no banco de dados.");
+            }
+
+            gravador.RetomarSimulacao(idSimulacao, Universo.Corpos, Iteracao);
+
+            IdSimulacao = idSimulacao;
+            Gravador = gravador;
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ERRO BD] Gravação não retomada: {ex.Message}");
+            gravador.Dispose();
+            IdSimulacao = 0;
+
+            return "Não foi possível retomar a gravação no banco de dados. A simulação vai continuar sem gravação.";
         }
     }
 

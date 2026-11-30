@@ -370,13 +370,16 @@ private const int LinhasPorBloco = 500;
 
     /* Retorna o número do último passo gravado de uma simulação (0 se só o estado inicial foi gravado).
  * Todos os corpos têm os mesmos passos, então basta consultar o primeiro corpo: a consulta usa só o
- * índice (corpo_id, num_passo) e continua rápida mesmo com milhões de linhas. */
+ * índice (corpo_id, num_passo) e continua rápida mesmo com milhões de linhas.
+ * Após fusões, alguns corpos deixam de receber novos registros. Por isso, a consulta considera
+ * todos os corpos da simulação para encontrar o último passo efetivamente gravado. */
     public int ObterUltimoPasso(int idSimulacao)
     {
         string sql = @"
-        SELECT COALESCE(MAX(num_passo), 0) AS ultimo_passo
-        FROM EstadoCorpo
-        WHERE corpo_id = (SELECT MIN(id_corpo) FROM Corpo WHERE id_simulacao = @idSimulacao);";
+        SELECT COALESCE(MAX(ec.num_passo), 0) AS ultimo_passo
+        FROM EstadoCorpo ec
+        INNER JOIN Corpo c ON c.id_corpo = ec.corpo_id
+        WHERE c.id_simulacao = @idSimulacao;";
 
         using (MySqlConnection conexao = ConexaoBD.ObterConexao())
         using (MySqlCommand cmd = new MySqlCommand(sql, conexao))

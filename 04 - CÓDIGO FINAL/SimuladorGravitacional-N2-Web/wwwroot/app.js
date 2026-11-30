@@ -143,8 +143,22 @@ function stopSession() {
  * iteração 0), o servidor cria a simulação no MySQL. Se o banco estiver indisponível, a simulação segue sem gravar. */
 async function ensureSession() {
     if (session || replay) return;
+
+    /* Guarda o ID anterior para distinguir uma gravação nova de uma retomada. */
+    const idSimulacaoAnterior = state.idSimulacao || 0;
     const gravar = $('record').checked && state.iteration === 0;
     const result = await api('/api/simulation/start', { state, gravar, paralelo: $('parallel').checked });
+
+    /* Se a retomada falhou, não permite continuar silenciosamente sem gravar o histórico. */
+    if (idSimulacaoAnterior > 0 && (result.aviso || result.state.idSimulacao !== idSimulacaoAnterior)) {
+
+        /* Encerra a sessão criada sem gravador, evitando deixá-la ativa no servidor. */
+        await api(`/api/simulation/${result.sessao}/stop`);
+
+        throw new Error(
+            result.aviso || 'A gravação não foi retomada corretamente. A simulação não foi avançada.'
+        );
+    }
     session = result.sessao;
     threads = result.threads;
     state = result.state; /* Mesmos corpos, na mesma ordem, com nomes únicos e os IDs do banco. */
@@ -671,74 +685,179 @@ async function save() {
 
 /* Função para carregar a lista de universos salvos do servidor, exibindo-os em um diálogo com opções para abrir ou excluir cada arquivo, e atualizando a interface conforme necessário. */
 async function loadLibrary() {
+    const lista = $('saved-list');
+
+    /* Informa ao navegador que o conteúdo da lista pode ser atualizado dinamicamente. */
+    lista.setAttribute('aria-live', 'polite');
+
+    /* Exibe um indicador enquanto o servidor consulta as simulações salvas. */
+    lista.replaceChildren();
+    const loading = document.createElement('p');
+    loading.className = 'empty-state';
+    loading.textContent = 'Carregando simulações salvas...';
+    lista.append(loading);
+
+    $('delete-all-button').disabled = true;
+
     try {
         const files = await api('/api/universes', undefined, 'GET');
-        $('saved-list').replaceChildren();
+
+        lista.replaceChildren();
         $('delete-all-button').disabled = !files.length;
-        if (!files.length) { const p = document.createElement('p'); p.className = 'empty-state'; p.textContent = 'Ainda não há universos salvos. Salve seu primeiro experimento para encontrá-lo aqui.'; $('saved-list').append(p); }
-/* Itera sobre cada arquivo salvo, criando elementos de interface para exibir o nome, data de modificação 
-e botões para abrir, excluir ou iniciar o replay da simulação. */
+
+        if (!files.length) {
+            const p = document.createElement('p');
+            p.className = 'empty-state';
+            p.textContent = 'Ainda não há universos salvos. Salve seu primeiro experimento para encontrá-lo aqui.';
+            lista.append(p);
+        }
+
+        /* Itera sobre cada arquivo salvo, criando elementos de interface para exibir o nome, data de modificação 
+        e botões para abrir, excluir ou iniciar o replay da simulação. */
         files.forEach(file => {
-            const row = document.createElement('div'); row.className = 'saved-item';
-            const content = document.createElement('div'); const name = document.createElement('strong'); name.textContent = file.name;
-            const date = document.createElement('small'); date.textContent = new Date(file.modified).toLocaleString('pt-BR'); content.append(name, date);
-            const open = document.createElement('button'); open.className = 'button button-outline'; open.textContent = 'Abrir';
-/* Observador de clique no botão "Abrir", que solicita confirmação do usuário se houver um estado existente, substitui o 
-estado atual da simulação pelo arquivo selecionado e exibe uma mensagem de sucesso ou erro. */
+            const row = document.createElement('div');
+            row.className = 'saved-item';
+
+            const content = document.createElement('div');
+            const name = document.createElement('strong');
+            name.textContent = file.name;
+
+            const date = document.createElement('small');
+            date.textContent = new Date(file.modified).toLocaleString('pt-BR');
+            content.append(name, date);
+
+            const open = document.createElement('button');
+            open.className = 'button button-outline';
+            open.textContent = 'Abrir';
+
+            /* Observador de clique no botão "Abrir", que solicita confirmação do usuário se houver um estado existente, substitui o 
+            estado atual da simulação pelo arquivo selecionado e exibe uma mensagem de sucesso ou erro. */
             open.addEventListener('click', async () => {
                 if (busy || transition) return;
+
                 $('library-dialog').close();
+
                 if (state && !await confirmAction('Abrir universo salvo?', 'O universo atual será substituído pela simulação selecionada.')) return;
-                transition = true; setControls();
-                try { applyState(await api(`/api/universes/${file.id}`, undefined, 'GET'), file.name); toast('Universo carregado.'); }
-                catch (error) { toast(error.message, true); }
-                finally { transition = false; setControls(); }
+
+                transition = true;
+                setControls();
+
+                try {
+                    applyState(await api(`/api/universes/${file.id}`, undefined, 'GET'), file.name);
+                    toast('Universo carregado.');
+                }
+                catch (error) {
+                    toast(error.message, true);
+                }
+                finally {
+                    transition = false;
+                    setControls();
+                }
             });
 
-/* Observador de clique no botão "Excluir", que solicita confirmação do usuário antes de excluir o arquivo 
-selecionado do servidor, atualiza a lista de arquivos e exibe uma mensagem de sucesso ou erro. */
+            /* Observador de clique no botão "Excluir", que solicita confirmação do usuário antes de excluir o arquivo 
+            selecionado do servidor, atualiza a lista de arquivos e exibe uma mensagem de confirmação. */
             const remove = document.createElement('button');
             remove.className = 'icon-button';
             remove.textContent = 'Deletar simulação';
             remove.setAttribute('aria-label', `Excluir ${file.name}`);
+
             remove.addEventListener('click', async () => {
+                if (busy || transition) return;
+
                 $('library-dialog').close();
+
                 if (await confirmAction('Excluir simulação?', `${file.name} será excluída do banco de dados. Esta ação não pode ser desfeita.`)) {
-                    try { await api(`/api/universes/${file.id}`, undefined, 'DELETE'); toast('Simulação excluída.'); }
-                    catch (error) { toast(error.message, true); }
+                    /* Impede uma segunda tentativa enquanto a exclusão está sendo processada. */
+                    remove.disabled = true;
+                    remove.textContent = 'Excluindo...';
+
+                    /* Bloqueia outras operações da interface durante a exclusão. */
+                    transition = true;
+                    setControls();
+
+                    try {
+                        await api(`/api/universes/${file.id}`, undefined, 'DELETE');
+                        toast('Simulação excluída.');
+                    }
+                    catch (error) {
+                        toast(error.message, true);
+                    }
+                    finally {
+                        /* Atualiza a biblioteca e reabre o diálogo antes de liberar os controles. */
+                        try {
+                            await loadLibrary();
+                            $('library-dialog').showModal();
+                        }
+                        finally {
+                            transition = false;
+                            setControls();
+                        }
+                    }
+
+                    return;
                 }
-                await loadLibrary(); $('library-dialog').showModal();
+
+                await loadLibrary();
+                $('library-dialog').showModal();
             });
 
-/* Observador de clique no botão "Replay", que solicita confirmação do usuário se houver um estado existente, 
-inicia o replay da simulação selecionada e exibe uma mensagem de sucesso ou erro. */
+            /* Observador de clique no botão "Replay", que solicita confirmação do usuário se houver um estado existente, 
+            inicia o replay da simulação selecionada e exibe uma mensagem de sucesso ou erro. */
             const replayButton = document.createElement('button');
             replayButton.className = 'button button-outline';
             replayButton.textContent = '▶ Replay';
 
             replayButton.addEventListener('click', async () => {
                 if (busy || transition) return;
+
                 $('library-dialog').close();
-/* Solicita confirmação do usuário antes de iniciar o replay da simulação selecionada, informando que o estado atual será substituído. */
+
+                /* Solicita confirmação do usuário antes de iniciar o replay da simulação selecionada, informando que o estado atual será substituído. */
                 if (state && !await confirmAction('Iniciar replay?', 'O universo atual será substituído pelo replay da simulação selecionada.')) return;
 
-/* Define a variável de transição como verdadeira para indicar que uma operação de transição está em andamento, e atualiza 
-os controles da interface para refletir esse estado. */
+                /* Define a variável de transição como verdadeira para indicar que uma operação de transição está em andamento, e atualiza 
+                os controles da interface para refletir esse estado. */
                 transition = true;
                 setControls();
 
-/* Bloco try-catch-finally para abrir o replay da simulação selecionada, lidando com erros e atualizando a interface. */
-                try { await openReplay(file); }
-                catch (error) { toast(error.message, true); }
-                finally { transition = false; setControls(); }
+                /* Bloco try-catch-finally para abrir o replay da simulação selecionada, lidando com erros e atualizando a interface. */
+                try {
+                    await openReplay(file);
+                }
+                catch (error) {
+                    toast(error.message, true);
+                }
+                finally {
+                    transition = false;
+                    setControls();
+                }
             });
-/*  Adiciona os elementos de conteúdo e botões à linha da lista de arquivos salvos e, em seguida, adiciona a linha à lista na interface. */
-            row.append(content, open, replayButton, remove);
-            $('saved-list').append(row);
 
-/* Catch de erro para lidar com falhas na solicitação de arquivos salvos, exibindo uma mensagem de erro na interface. */
+            /*  Adiciona os elementos de conteúdo e botões à linha da lista de arquivos salvos e, em seguida, adiciona a linha à lista na interface. */
+            row.append(content, open, replayButton, remove);
+            lista.append(row);
         });
-    } catch (error) { toast(error.message, true); }
+
+    } catch (error) {
+        /* Apresenta o erro também dentro da biblioteca, em vez de depender apenas da notificação temporária. */
+        lista.replaceChildren();
+
+        const message = document.createElement('p');
+        message.className = 'empty-state';
+        message.textContent = `Não foi possível carregar as simulações: ${error.message}`;
+
+        /* Cria uma opção para tentar carregar a biblioteca novamente. */
+        const retry = document.createElement('button');
+        retry.className = 'button button-outline';
+        retry.textContent = 'Tentar novamente';
+        retry.addEventListener('click', loadLibrary);
+
+        lista.append(message, retry);
+        $('delete-all-button').disabled = true;
+
+        toast(error.message, true);
+    }
 }
 
 /*  Função para ler as configurações de iterações e passo de tempo da interface, validá-las e aplicá-las ao estado da simulação. */
@@ -769,12 +888,26 @@ $('library-button').addEventListener('click', async () => { if (busy || transiti
 /* Observador de clique no botão "Excluir todas", que pede confirmação, exclui todas as simulações gravadas
  * no banco de dados e atualiza a lista exibida na biblioteca. */
 $('delete-all-button').addEventListener('click', async () => {
+    /* Impede solicitações duplicadas ou exclusões durante outra transição. */
+    if (busy || transition) return;
+
     if (!await confirmAction('Excluir todas as simulações?', 'Todas as simulações gravadas no banco de dados serão excluídas. Esta ação não pode ser desfeita.')) return;
+
+    /* Bloqueia outras operações enquanto a exclusão é processada. */
+    transition = true;
+    $('delete-all-button').disabled = true;
+    setControls();
+
     try {
         const resultado = await api('/api/universes', undefined, 'DELETE');
         toast(`${resultado.excluidas} simulação(ões) excluída(s).`);
-    } catch (error) { toast(error.message, true); }
-    await loadLibrary();
+    } catch (error) {
+        toast(error.message, true);
+    } finally {
+        await loadLibrary();
+        transition = false;
+        setControls();
+    }
 });
 
 $('help-button').addEventListener('click', () => { pause(); $('help-dialog').showModal(); });

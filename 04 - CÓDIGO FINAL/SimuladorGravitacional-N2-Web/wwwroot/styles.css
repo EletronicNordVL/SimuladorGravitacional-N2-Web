@@ -7,4 +7,88 @@
 @media(max-width:700px){.app-header{height:67px;padding:0 20px}.header-middle{display:none}.brand{font-size:26px}.brand-icon{font-size:34px}.app-header .button{font-size:10px;padding:8px}.page-heading{align-items:flex-start;margin-bottom:24px}.page-heading .button{font-size:10px;padding:10px;min-height:36px}.page-heading .eyebrow{font-size:7px;letter-spacing:1px}h1{font-size:29px;letter-spacing:-1px;max-width:260px}.page-heading p{font-size:11px;line-height:1.6;max-width:270px}main{padding:27px 16px 0}.workspace{display:flex;flex-direction:column;gap:16px}.simulation-column{order:0;width:100%}.configuration{order:1;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.configuration>.section-heading,.configuration>.section-rule,.configuration>.physics-note{grid-column:1/-1}.configuration>.section-heading{margin-top:5px}.configuration>.field-label{grid-column:1}.configuration>input:not([type=range]),.configuration>select,.configuration>.field-note,.configuration>#random-options,.configuration>#generate-button{grid-column:1/-1}.configuration>.field-label{grid-column:1/-1}.configuration>.range-labels,.configuration>input[type=range]{grid-column:1/-1}.configuration>.toggle-row{grid-column:1/-1}.physics-note{margin-top:15px}.bodies-panel{order:2;width:100%;grid-template-columns:1fr 1fr;padding:20px}.files-section{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);padding:20px 0 0;margin-top:6px}.viewport{height:430px}.playback{gap:12px}.playback .button{font-size:11px}.metric{padding:14px 10px}.metric strong{font-size:23px}.metric-label{font-size:7px}.metric-label>span{display:none}.metric>div{gap:4px}.metric>div>span{font-size:8px}.metrics{gap:8px}.canvas-coordinate{display:none}.viewport-caption{top:60px}.observation{margin:15px 5px 0}footer{align-items:flex-start;flex-direction:column;gap:10px;margin-top:22px;padding:19px 0;font-size:8px}.body-details{padding-left:15px}.body-details .section-heading{gap:4px}.body-details .eyebrow{font-size:7px}.body-details .text-button{font-size:9px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .generation-ranges{padding:0 0 14px}.generation-ranges>div{display:flex;justify-content:space-between;gap:6px;font-size:9px;margin:9px 0}.generation-ranges span{color:#929985}.generation-ranges strong{color:#697655;font-weight:500;font-variant-numeric:tabular-nums}
+/* Melhorias visuais da biblioteca de universos salvos. */
+#library-dialog {
+    width: min(760px, calc(100% - 32px));
+    max-width: 760px;
+}
+
+/* Organiza cada simulação e destaca sua área de identificação. */
+.saved-item {
+    gap: 12px;
+    padding: 18px 4px;
+    transition: background .15s;
+}
+
+    .saved-item:hover {
+        background: #fafbf7;
+    }
+
+    /* Dá mais destaque ao nome e à data da simulação. */
+    .saved-item > div {
+        min-width: 0;
+    }
+
+    .saved-item strong {
+        color: #424b3c;
+        overflow-wrap: anywhere;
+    }
+
+    .saved-item small {
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Padroniza os botões de ação da biblioteca. */
+    .saved-item > button {
+        flex-shrink: 0;
+        min-height: 36px;
+    }
+
+        /* Mantém Abrir com aparência discreta. */
+        .saved-item > button:nth-of-type(1) {
+            min-width: 65px;
+        }
+
+        /* Destaca o Replay como ação principal de reprodução. */
+        .saved-item > button:nth-of-type(2) {
+            background: var(--olive);
+            color: white;
+            border-color: var(--olive);
+        }
+
+            .saved-item > button:nth-of-type(2):hover {
+                background: #626b45;
+            }
+
+        /* Corrige o tamanho do botão de exclusão, que possui texto. */
+        .saved-item > button:nth-of-type(3) {
+            width: auto;
+            height: 36px;
+            padding: 0 11px;
+            color: #a44f43;
+            border-color: #f0ded9;
+            background: #fffaf9;
+            font-size: 10px;
+        }
+
+            .saved-item > button:nth-of-type(3):hover {
+                background: #f9eae7;
+            }
+
+/* Melhora a organização dos itens em telas menores. */
+@media (max-width: 600px) {
+    .saved-item {
+        flex-wrap: wrap;
+        gap: 9px;
+    }
+
+        .saved-item > div {
+            flex-basis: 100%;
+            margin-bottom: 3px;
+        }
+
+        .saved-item > button {
+            flex: 1;
+        }
+}
 @media(max-width:700px){.generation-ranges{grid-column:1/-1}}

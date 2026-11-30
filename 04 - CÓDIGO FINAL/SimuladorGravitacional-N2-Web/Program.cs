@@ -104,16 +104,26 @@ app.MapPost("/api/universes/create", (CreateRequest request) =>
 app.MapPost("/api/simulation/start", (StartRequest request) =>
 {
     ArgumentNullException.ThrowIfNull(request.State);
-    
+
     var universe = request.State.ToUniverse();
     universe.UsarParalelismo = request.Paralelo;
     universe.CalcularForcas();
 
     var sessao = new SessaoSimulacao(universe, request.State.Iteration, request.State.Elapsed);
     string? aviso = null;
-    if (request.Gravar && request.State.Iteration == 0)
-        aviso = sessao.ComecarGravacao($"Simulação {DateTime.Now:dd/MM/yyyy HH:mm:ss}");
 
+    /* Se o estado recebido já pertence a uma simulação gravada, retoma a gravação existente. */
+    if (request.State.IdSimulacao > 0)
+    {
+        aviso = sessao.RetomarGravacao(request.State.IdSimulacao);
+    }
+    /* Caso contrário, inicia uma nova gravação somente quando solicitado no passo inicial. */
+    else if (request.Gravar && request.State.Iteration == 0)
+    {
+        aviso = sessao.ComecarGravacao($"Simulação {DateTime.Now:dd/MM/yyyy HH:mm:ss}");
+    }
+
+    /* Registra a sessão recuperada ou recém-criada no controle de sessões ativas. */
     sessoes[sessao.Id] = sessao;
 
     return Results.Ok(new
